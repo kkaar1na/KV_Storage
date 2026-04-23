@@ -5,8 +5,9 @@ from kv_storage import KVStorage
 def run():
     parser = argparse.ArgumentParser(description='KV-Storage')
 
-    parser.add_argument('-s', '--set', nargs=2, metavar=('key', 'value'))
-    parser.add_argument('-g', '--get', metavar='key')
+    parser.add_argument('-s', '--set', nargs='+', metavar=('key value'))
+    parser.add_argument('-g', '--get', nargs='+', metavar='key')
+
     parser.add_argument('-d', '--delete', metavar='key')
     parser.add_argument('-c', '--clear', action='store_true')
     parser.add_argument('-l', '--list', action='store_true')
@@ -18,18 +19,26 @@ def run():
     storage = KVStorage(args.file)
 
     if args.set:
-        key = args.set[0]
-        value = args.set[1]
-        storage.set(key, value)
-        print('Сохранено')
+        if len(args.set) % 2 != 0:
+            print("ошибка: аргументы для --set должны идти парами (ключ значение)")
+            return
+        storage.set_many(args.set)
+        print(f'сохранено записей: {len(args.set) // 2}')
         return
 
     if args.get:
-        result = storage.get(args.get)
-        if result is None:
-            print('Ключ не найден')
+        results = storage.get_many(args.get)
+        if not results:
+            print('ключи не найдены')
         else:
-            print(result)
+            for key in args.get:
+                if key in results:
+                    if args.values:
+                        print(f'{key} = {results[key]}')
+                    else:
+                        print(results[key])
+                else:
+                    print(f'{key}: Не найден')
         return
 
     if args.delete:
@@ -45,7 +54,7 @@ def run():
             storage.clear()
             print('Хранилище очищено')
         else:
-            print('Отмена')
+            print('отмена')
         return
 
     if args.list:

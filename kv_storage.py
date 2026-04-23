@@ -13,10 +13,22 @@ class KVStorage:
         self.data[key] = value
         self.save()
 
+    def set_many(self, pairs):
+        for i in range(0, len(pairs), 2):
+            self.data[pairs[i]] = pairs[i + 1]
+        self.save()
+
     def get(self, key):
         if key in self.data:
             return self.data[key]
         return None
+
+    def get_many(self, keys):
+        result = {}
+        for key in keys:
+            if key in self.data:
+                result[key] = self.data[key]
+        return result
 
     def delete(self, key):
         if key in self.data:
