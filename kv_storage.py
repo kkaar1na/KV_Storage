@@ -1,54 +1,59 @@
-from json_handler import load_from_file, save_atomic
+from json_handler import load_from_file, save_atomic, _insert
+from access_control import AccessManager
 
 
 class KVStorage:
     def __init__(self, file_path):
         self.file_path = file_path
-        self.data = load_from_file(file_path)
+        self.root = load_from_file(file_path)
+        self.access_manager = AccessManager()
 
-    def save(self):
-        save_atomic(self.data, self.file_path)
+    def set_val(self, key, value, user_info, public=True):
+        attr = {'owner': user_info['name'], 'public': public}
+        _insert(self.root, key, value, attr)
+        save_atomic(self.root, self.file_path)
+        return "успешно сохранено"
 
-    def set(self, key, value):
-        self.data[key] = value
-        self.save()
+    def get_val(self, key, user_info):
+        node = self.root
+        for char in key:
+            if char not in node.children:
+                return "ключ не найден"
+            node = node.children[char]
 
-    def set_many(self, pairs):
-        for i in range(0, len(pairs), 2):
-            self.data[pairs[i]] = pairs[i + 1]
-        self.save()
+        if node.is_end:
+            if self.access_manager.can_access(user_info, node.attributes, "read"):
+                return node.value
+            return "ошибка: доступ запрещен"
+        return "ключ не найден"
 
-    def get(self, key):
-        if key in self.data:
-            return self.data[key]
-        return None
+    def list_keys(self, user_info, prefix=None):
+        if prefix is not None:
+            keys = self.root.collect_keys_with_prefix(prefix, user_info, self.access_manager, "read")
+        else:
+            keys = self.root.get_all_keys(user_info, self.access_manager, "read")
 
-    def get_many(self, keys):
-        result = {}
-        for key in keys:
-            if key in self.data:
-                result[key] = self.data[key]
-        return result
+        if not keys:
+            return "нет доступных ключей"
 
-    def delete(self, key):
-        if key in self.data:
-            del self.data[key]
-            self.save()
-            return True
-        return False
+        return keys
 
-    def clear(self):
-        self.data = {}
-        self.save()
+    def delete_key(self, key, user_info):
+        node = self.root
+        for char in key:
+            if char not in node.children:
+                return "ключ не найден"
+            node = node.children[char]
 
-    def list_keys(self, show_values=False):
-        result = []
-        for key in self.data:
-            if show_values:
-                result.append(str(key) + ' = ' + str(self.data[key]))
-            else:
-                result.append(key)
-        return result
+        if not node.is_end:
+            return "ключ не найден"
 
-    def info(self):
-        return len(self.data)
+        if not self.access_manager.can_access(user_info, node.attributes, "delete"):
+            return "ошибка: доступ запрещен (только владелец)"
+
+        node.is_end = False
+        node.value = None
+        node.attributes = {}
+
+        save_atomic(self.root, self.file_path)
+        return f"ключ '{key}' успешно удалён"
