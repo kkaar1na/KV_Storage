@@ -6,7 +6,7 @@ import shutil
 from app.trie_node import TrieNode
 from app.access_control import AccessManager
 from app.kv_storage import KVStorage
-from app.json_handler import load_from_file, save_atomic, _insert
+from app.json_handler import load_from_file, save_atomic, insert_key, delete_key_from_trie
 
 
 class TestTrieNode(unittest.TestCase):
@@ -157,15 +157,15 @@ class TestJSONHandler(unittest.TestCase):
         self.assertTrue(os.path.exists(nested_path))
 
     def test_load_from_file_corrupted(self):
-        with open(self.test_file, 'w') as f:
-            f.write("invalid json {")
+        with open(self.test_file, 'wb') as f:
+            f.write(b"invalid compressed data")
 
         root = load_from_file(self.test_file)
         self.assertIsInstance(root, TrieNode)
 
-    def test_insert(self):
+    def test_insert_key(self):
         root = TrieNode()
-        _insert(root, "cat", "animal", {"owner": "user"})
+        insert_key(root, "cat", "animal", {"owner": "user"})
 
         node = root
         for char in "cat":
@@ -173,6 +173,40 @@ class TestJSONHandler(unittest.TestCase):
         self.assertTrue(node.is_end)
         self.assertEqual(node.value, "animal")
         self.assertEqual(node.attributes, {"owner": "user"})
+
+    def test_insert_key_multiple(self):
+        root = TrieNode()
+        insert_key(root, "cat", "animal", {"owner": "user1"})
+        insert_key(root, "car", "vehicle", {"owner": "user2"})
+
+        node = root
+        for char in "cat":
+            node = node.children[char]
+        self.assertEqual(node.value, "animal")
+
+        node = root
+        for char in "car":
+            node = node.children[char]
+        self.assertEqual(node.value, "vehicle")
+
+    def test_delete_key_from_trie(self):
+        root = TrieNode()
+        insert_key(root, "test_key", "value", {})
+
+        node = root
+        for char in "test_key":
+            node = node.children[char]
+        self.assertTrue(node.is_end)
+
+        result = delete_key_from_trie(root, "test_key")
+        self.assertTrue(result)
+
+        node = root
+        for char in "test_key":
+            if char not in node.children:
+                break
+            node = node.children[char]
+        self.assertFalse(node.is_end)
 
 
 class TestKVStorage(unittest.TestCase):
@@ -201,7 +235,7 @@ class TestKVStorage(unittest.TestCase):
         other_user = {"name": "bob"}
 
         result = self.storage.get_val("private_key", other_user)
-        self.assertEqual(result, "ошибка: доступ запрещен или лимит исчерпан")
+        self.assertEqual(result, "ошибка: доступ запрещён или лимит исчерпан")
 
     def test_delete_key_as_owner(self):
         self.storage.set_val("delete_me", "value", self.user)
@@ -216,7 +250,7 @@ class TestKVStorage(unittest.TestCase):
         other_user = {"name": "bob"}
 
         result = self.storage.delete_key("my_key", other_user)
-        self.assertEqual(result, "ошибка: доступ запрещен (только владелец)")
+        self.assertEqual(result, "ошибка: доступ запрещён (только владелец)")
 
     def test_delete_nonexistent_key(self):
         result = self.storage.delete_key("nonexistent", self.user)
@@ -230,7 +264,7 @@ class TestKVStorage(unittest.TestCase):
             self.assertEqual(value, "secret")
 
         value = self.storage.get_val("limited", self.user)
-        self.assertEqual(value, "ошибка: доступ запрещен или лимит исчерпан")
+        self.assertEqual(value, "ошибка: доступ запрещён или лимит исчерпан")
 
     def test_ttl_expiration(self):
         self.storage.set_val("temp", "data", self.user, ttl_seconds=0.5)
@@ -238,7 +272,7 @@ class TestKVStorage(unittest.TestCase):
 
         time.sleep(0.6)
         value = self.storage.get_val("temp", self.user)
-        self.assertEqual(value, "ошибка: доступ запрещен или лимит исчерпан")
+        self.assertEqual(value, "ошибка: доступ запрещён или лимит исчерпан")
 
     def test_persistence_between_instances(self):
         self.storage.set_val("persist", "data", self.user)
@@ -268,7 +302,7 @@ class TestIntegration(unittest.TestCase):
             self.assertEqual(value, "content")
 
         value = self.storage.get_val("document", user)
-        self.assertEqual(value, "ошибка: доступ запрещен или лимит исчерпан")
+        self.assertEqual(value, "ошибка: доступ запрещён или лимит исчерпан")
 
         result = self.storage.delete_key("document", user)
         self.assertIn("успешно удалён", result)
@@ -287,7 +321,7 @@ class TestIntegration(unittest.TestCase):
         self.assertEqual(value, "public_data")
 
         value = self.storage.get_val("private_alice", bob)
-        self.assertEqual(value, "ошибка: доступ запрещен или лимит исчерпан")
+        self.assertEqual(value, "ошибка: доступ запрещён или лимит исчерпан")
 
         result = self.storage.delete_key("private_alice", alice)
         self.assertIn("успешно удалён", result)
