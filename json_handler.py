@@ -1,55 +1,39 @@
-import json
-import os
-import zlib
-import base64
+import json, os, zlib, base64
+from trie_node import TrieNode
 
-
-def create_default_file(path):
-    folder = os.path.dirname(path)
-    if folder and not os.path.exists(folder):
-        os.makedirs(folder)
-
-    if not os.path.exists(path):
-        with open(path, 'w', encoding='utf-8') as file:
-            json.dump({}, file)
-
-
-def pack_value(value):
-    text = json.dumps(value, ensure_ascii=False)
-    data = text.encode('utf-8')
-    compressed = zlib.compress(data)
-    return base64.b64encode(compressed).decode('utf-8')
-
+def pack_value(data_dict):
+    text = json.dumps(data_dict, ensure_ascii=False)
+    return base64.b64encode(zlib.compress(text.encode('utf-8'))).decode('utf-8')
 
 def unpack_value(value):
-    compressed = base64.b64decode(value.encode('utf-8'))
-    data = zlib.decompress(compressed)
-    text = data.decode('utf-8')
-    return json.loads(text)
+    if not isinstance(value, str): return value
+    data = zlib.decompress(base64.b64decode(value.encode('utf-8')))
+    return json.loads(data.decode('utf-8'))
 
+def _insert(root, key, value, attributes):
+    node = root
+    for char in key:
+        node = node.children.setdefault(char, TrieNode())
+    node.is_end = True
+    node.value = value
+    node.attributes = attributes
 
 def load_from_file(path):
-    create_default_file(path)
+    if not os.path.exists(path): return TrieNode()
+    with open(path, 'r', encoding='utf-8') as f:
+        raw = json.load(f)
+    root = TrieNode()
+    for key, encoded_val in raw.items():
+        data = unpack_value(encoded_val)
+        _insert(root, key, data['value'], data['attributes'])
+    return root
 
-    with open(path, 'r', encoding='utf-8') as file:
-        raw = json.load(file)
-
-    result = {}
-    for key in raw:
-        result[key] = unpack_value(raw[key])
-    return result
-
-
-def save_atomic(data, path):
-    create_default_file(path)
-
-    temp_path = path + '.tmp'
+def save_atomic(root_node, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    flat_data = root_node.to_dict()
     prepared = {}
-
-    for key in data:
-        prepared[key] = pack_value(data[key])
-
-    with open(temp_path, 'w', encoding='utf-8') as file:
-        json.dump(prepared, file, ensure_ascii=False, indent=4)
-
-    os.replace(temp_path, path)
+    for k, v in flat_data.items():
+        prepared[k] = pack_value(v)
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(prepared, f, ensure_ascii=False, indent=4)
+    os.replace(path + '.tmp', path)
