@@ -19,7 +19,10 @@ logging.basicConfig(
 )
 
 
-def handle_client(conn, addr, storage):
+def handle_client(conn: socket.socket, addr: tuple, storage: KVStorage) -> None:
+    """
+    Обрабатывает входящее сетевое соединение, парсит JSON-запрос и возвращает результат.
+    """
     try:
         data = conn.recv(config.BUFFER_SIZE).decode('utf-8')
         if not data:
@@ -40,6 +43,8 @@ def handle_client(conn, addr, storage):
             )
         elif command == config.CMD_GET:
             response = storage.get_val(request['key'], user)
+        elif command == config.CMD_LIST:
+            response = storage.list_by_prefix(request['key'], user)
         elif command == config.CMD_DELETE:
             response = storage.delete_key(request['key'], user)
         else:
@@ -59,7 +64,10 @@ def handle_client(conn, addr, storage):
             pass
 
 
-def start_server():
+def start_server() -> None:
+    """
+    Инициализирует директории данных, хранилище и запускает TCP-сервер в бесконечном цикле.
+    """
     os.makedirs(config.DATA_DIR, exist_ok=True)
 
     db_name = input("введите имя хранилища: ").strip() or config.DEFAULT_DB_NAME

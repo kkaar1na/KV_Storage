@@ -4,7 +4,10 @@ import json
 import config
 
 
-def recv_all(sock, buffer_size=4096):
+def recv_all(sock: socket.socket, buffer_size: int = 4096) -> bytes:
+    """
+    Считывает абсолютно все байты из сокета до полного закрытия или окончания буфера.
+    """
     chunks = []
     while True:
         chunk = sock.recv(buffer_size)
@@ -16,7 +19,10 @@ def recv_all(sock, buffer_size=4096):
     return b''.join(chunks)
 
 
-def send_request(request):
+def send_request(request: dict) -> any:
+    """
+    Выполняет подключение к серверу, отправляет запрос в JSON и возвращает десериализованный ответ.
+    """
     try:
         with socket.create_connection((config.SERVER_HOST, config.SERVER_PORT)) as sock:
             sock.sendall(json.dumps(request).encode('utf-8'))
@@ -32,11 +38,15 @@ def send_request(request):
         return f"ошибка: {str(e)}"
 
 
-def main():
+def main() -> None:
+    """
+    Парсит аргументы командной строки CLI и инициализирует отправку соответствующего RPC-запроса.
+    """
     parser = argparse.ArgumentParser(description="Клиент для работы с ключ-значение хранилищем")
     parser.add_argument("--set", nargs=2, metavar=('КЛЮЧ', 'ЗНАЧЕНИЕ'), help="сохранить значение по ключу")
     parser.add_argument("--get", metavar='КЛЮЧ', help="получить значение по ключу")
     parser.add_argument("--delete", metavar='КЛЮЧ', help="удалить ключ")
+    parser.add_argument("--list", metavar='ПРЕФИКС', help="найти все ключи по префиксу")
     parser.add_argument("--user", default="Гость", help="имя пользователя (по умолчанию: Гость)")
     parser.add_argument("--private", action="store_false", dest="public", default=True,
                         help="сделать ключ приватным (только для владельца)")
@@ -63,6 +73,11 @@ def main():
         req = {"command": config.CMD_GET, "key": args.get, "user": user_info}
         result = send_request(req)
         print(f"[GET] ключ '{args.get}' = {result}")
+
+    elif args.list:
+        req = {"command": config.CMD_LIST, "key": args.list, "user": user_info}
+        result = send_request(req)
+        print(f"[LIST] Результаты для префикса '{args.list}': {result}")
 
     elif args.delete:
         req = {"command": config.CMD_DELETE, "key": args.delete, "user": user_info}

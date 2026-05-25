@@ -1,17 +1,22 @@
 import time
 import threading
-from app.json_handler import load_from_file, save_atomic, insert_key, delete_key_from_trie
+from app.json_handler import load_from_file, save_atomic, insert_key, delete_key_from_trie, find_by_prefix
 from app.access_control import AccessManager
 import config
 
+
 class KVStorage:
-    def __init__(self, file_path):
+    def __init__(self, file_path: str):
         self.file_path = file_path
         self.root = load_from_file(file_path)
         self.access_manager = AccessManager()
         self.lock = threading.Lock()
 
-    def set_val(self, key, value, user_info, public=True, usage_limit=None, ttl_seconds=None):
+    def set_val(self, key: str, value: any, user_info: dict, public: bool = True, usage_limit: int = None,
+                ttl_seconds: int = None) -> str:
+        """
+        Сохраняет ключ и значение в хранилище с метаданными прав доступа и лимитов.
+        """
         with self.lock:
             attr = {
                 'owner': user_info['name'],
@@ -24,7 +29,10 @@ class KVStorage:
             save_atomic(self.root, self.file_path)
             return "успешно сохранено"
 
-    def get_val(self, key, user_info):
+    def get_val(self, key: str, user_info: dict) -> any:
+        """
+        Возвращает значение ключа, инкрементируя лимит, если доступ разрешен.
+        """
         with self.lock:
             node = self.root
             for char in key:
@@ -40,7 +48,10 @@ class KVStorage:
                 return config.ERROR_ACCESS_DENIED
             return config.ERROR_KEY_NOT_FOUND
 
-    def delete_key(self, key, user_info):
+    def delete_key(self, key: str, user_info: dict) -> str:
+        """
+        Удаляет ключ из дерева, если текущий пользователь является владельцем.
+        """
         with self.lock:
             node = self.root
             for char in key:
@@ -57,3 +68,24 @@ class KVStorage:
             delete_key_from_trie(self.root, key)
             save_atomic(self.root, self.file_path)
             return f"ключ '{key}' успешно удалён"
+
+    def list_by_prefix(self, prefix: str, user_info: dict) -> dict:
+        """
+        Возвращает все доступные ключи и значения по префиксу с обновлением счетчиков чтения.
+        """
+        with self.lock:
+            raw_results = find_by_prefix(self.root, prefix)
+            accessible_results = {}
+            needs_save = False
+
+            for key, data in raw_results.items():
+                attr = data["attributes"]
+                if self.access_manager.can_access(user_info, attr, "read"):
+                    accessible_results[key] = data["value"]
+                    attr['usage_count'] = attr.get('usage_count', 0) + 1
+                    needs_save = True
+
+            if needs_save:
+                save_atomic(self.root, self.file_path)
+
+            return accessible_results

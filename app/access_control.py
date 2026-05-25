@@ -7,13 +7,22 @@ class AccessManager:
             {"action": "read", "condition": self.is_public}
         ]
 
-    def is_owner(self, subject, resource_attr):
+    def is_owner(self, subject: dict, resource_attr: dict) -> bool:
+        """
+        Проверяет, является ли пользователь владельцем ресурса.
+        """
         return subject.get('name') == resource_attr.get('owner')
 
-    def is_public(self, subject, resource_attr):
+    def is_public(self, subject: dict, resource_attr: dict) -> bool:
+        """
+        Проверяет, является ли ресурс публичным.
+        """
         return resource_attr.get('public') is True
 
-    def check_limits(self, resource_attr):
+    def check_limits(self, resource_attr: dict) -> bool:
+        """
+        Проверяет лимиты времени жизни (TTL) и количества использований ключа.
+        """
         expires_at = resource_attr.get('expires_at')
         if expires_at and time.time() > expires_at:
             return False
@@ -25,7 +34,10 @@ class AccessManager:
 
         return True
 
-    def can_access(self, subject, resource_attr, action):
+    def can_access(self, subject: dict, resource_attr: dict, action: str) -> bool:
+        """
+        Проверяет общую возможность доступа субъекта к ресурсу по действию и лимитам.
+        """
         if not self.check_limits(resource_attr):
             return False
 
