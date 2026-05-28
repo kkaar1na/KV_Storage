@@ -1,6 +1,4 @@
 import logging
-import os
-
 SERVER_HOST = '127.0.0.1'
 SERVER_PORT = 9999
 BUFFER_SIZE = 4096

@@ -1,12 +1,18 @@
 import json
 import os
 import zlib
+from typing import Any, Dict
 from app.trie_node import TrieNode
 
 
 def load_from_file(file_path: str) -> TrieNode:
-    """
-    Загружает сжатые данные префиксного дерева из файла и декомпрессирует их.
+    """Загружает сжатые данные префиксного дерева из файла.
+
+    Args:
+        file_path: Путь к файлу с сжатыми данными.
+
+    Returns:
+        Корневой узел TrieNode или новый пустой узел.
     """
     if not os.path.exists(file_path):
         return TrieNode()
@@ -23,8 +29,11 @@ def load_from_file(file_path: str) -> TrieNode:
 
 
 def save_atomic(root: TrieNode, file_path: str) -> None:
-    """
-    Атомарно сохраняет структуру дерева в файл с предварительным сжатием zlib.
+    """Атомарно сохраняет структуру дерева в файл с сжатием zlib.
+
+    Args:
+        root: Корневой узел TrieNode.
+        file_path: Целевой путь для сохранения.
     """
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     temp_path = file_path + ".tmp"
@@ -39,9 +48,15 @@ def save_atomic(root: TrieNode, file_path: str) -> None:
     os.replace(temp_path, file_path)
 
 
-def insert_key(root: TrieNode, key: str, value: any, attributes: dict) -> None:
-    """
-    Вставляет или обновляет ключ в префиксном дереве, задавая значение и атрибуты.
+def insert_key(root: TrieNode, key: str, value: Any,
+               attributes: Dict[str, Any]) -> None:
+    """Вставляет или обновляет ключ в префиксном дереве.
+
+    Args:
+        root: Корневой узел дерева.
+        key: Строковый ключ.
+        value: Сохраняемое значение.
+        attributes: Словарь атрибутов.
     """
     node = root
     for char in key:
@@ -54,8 +69,14 @@ def insert_key(root: TrieNode, key: str, value: any, attributes: dict) -> None:
 
 
 def delete_key_from_trie(root: TrieNode, key: str) -> bool:
-    """
-    Сбрасывает флаг терминальности узла, удаляя логическую связь ключа.
+    """Логически удаляет ключ, сбрасывая флаг терминальности.
+
+    Args:
+        root: Корневой узел.
+        key: Удаляемый ключ.
+
+    Returns:
+        True, если ключ существовал и был удалён, иначе False.
     """
     node = root
     for char in key:
@@ -73,9 +94,16 @@ def delete_key_from_trie(root: TrieNode, key: str) -> bool:
     return True
 
 
-def find_by_prefix(root: TrieNode, prefix: str) -> dict:
-    """
-    Находит узел префикса и собирает все вложенные терминальные ключи с их данными.
+def find_by_prefix(root: TrieNode,
+                   prefix: str) -> Dict[str, Dict[str, Any]]:
+    """Находит узел по префиксу и собирает все вложенные ключи.
+
+    Args:
+        root: Корневой узел.
+        prefix: Строка-префикс для поиска.
+
+    Returns:
+        Словарь всех найденных ключей с их данными.
     """
     node = root
     for char in prefix:
