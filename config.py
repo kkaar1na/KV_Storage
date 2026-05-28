@@ -1,6 +1,4 @@
 import logging
-import os
-
 SERVER_HOST = '127.0.0.1'
 SERVER_PORT = 9999
 BUFFER_SIZE = 4096
@@ -22,7 +20,7 @@ CMD_GET = 'GET'
 CMD_DELETE = 'DELETE'
 CMD_LIST = 'LIST'
 
-ALLOWED_COMMANDS = {CMD_SET, CMD_GET, CMD_DELETE}
+ALLOWED_COMMANDS = {CMD_SET, CMD_GET, CMD_DELETE, CMD_LIST}
 
 ERROR_KEY_NOT_FOUND = "ключ не найден"
 ERROR_ACCESS_DENIED = "ошибка: доступ запрещён или лимит исчерпан"

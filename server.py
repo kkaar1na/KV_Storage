@@ -6,20 +6,17 @@ import threading
 from app.kv_storage import KVStorage
 import config
 
-if os.path.exists(config.LOG_FILE):
-    os.remove(config.LOG_FILE)
 
-logging.basicConfig(
-    level=config.LOG_LEVEL,
-    format=config.LOG_FORMAT,
-    handlers=[
-        logging.FileHandler(config.LOG_FILE, encoding='utf-8'),
-        logging.StreamHandler()
-    ]
-)
+def handle_client(conn: socket.socket, addr: tuple,
+                  storage: KVStorage) -> None:
+    """
+    Обрабатывает входящее сетевое соединение, парсит JSON-запрос.
 
-
-def handle_client(conn, addr, storage):
+    Args:
+        conn: Сокет соединения с клиентом.
+        addr: IP, порт клиента.
+        storage: Экземпляр KVStorage для выполнения операций.
+    """
     try:
         data = conn.recv(config.BUFFER_SIZE).decode('utf-8')
         if not data:
@@ -40,6 +37,8 @@ def handle_client(conn, addr, storage):
             )
         elif command == config.CMD_GET:
             response = storage.get_val(request['key'], user)
+        elif command == config.CMD_LIST:
+            response = storage.list_by_prefix(request['key'], user)
         elif command == config.CMD_DELETE:
             response = storage.delete_key(request['key'], user)
         else:
@@ -54,15 +53,21 @@ def handle_client(conn, addr, storage):
     except Exception as e:
         logging.error(f"клиент {addr}: ошибка - {e}")
         try:
-            conn.sendall(json.dumps({"result": config.ERROR_INTERNAL}).encode('utf-8'))
-        except:
+            error_response = json.dumps(
+                {"result": config.ERROR_INTERNAL}
+            ).encode('utf-8')
+            conn.sendall(error_response)
+        except Exception:
             pass
 
 
-def start_server():
+def start_server() -> None:
+    """Инициализирует директории и запускает TCP-сервер."""
     os.makedirs(config.DATA_DIR, exist_ok=True)
 
-    db_name = input("введите имя хранилища: ").strip() or config.DEFAULT_DB_NAME
+    db_name = input("введите имя хранилища: ").strip()
+    if not db_name:
+        db_name = config.DEFAULT_DB_NAME
     storage_path = os.path.join(config.DATA_DIR, f"{db_name}.json")
     storage = KVStorage(storage_path)
 
@@ -71,13 +76,18 @@ def start_server():
     server.bind((config.SERVER_HOST, config.SERVER_PORT))
     server.listen(config.BACKLOG)
 
-    logging.info(f"сервер запущен на {config.SERVER_HOST}:{config.SERVER_PORT}")
+    logging.info(
+        f"сервер запущен на {config.SERVER_HOST}:{config.SERVER_PORT}"
+    )
     logging.info(f"хранилище: {db_name}")
 
     try:
         while True:
             conn, addr = server.accept()
-            client_thread = threading.Thread(target=handle_client, args=(conn, addr, storage))
+            client_thread = threading.Thread(
+                target=handle_client,
+                args=(conn, addr, storage)
+            )
             client_thread.daemon = True
             client_thread.start()
     except KeyboardInterrupt:
